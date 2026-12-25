@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-label="Sistem şeması: ESP32 ve ESP32-C3 havadaki WiFi paketlerini dinler, Raspberry Pi'ye yollar. Pi web panelini ve Arduino alarmını yönetir.">
+<style>
+text{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;fill:#e8edf2;text-anchor:middle}
+.h{font-size:22px;font-weight:600}.d{font-size:16px;fill:#9fb0bd}
+.b{fill:#131c24;stroke:#2f4450;stroke-width:1.5}.w{fill:none;stroke:#2f4450;stroke-width:2.5}
+</style>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#36c5c0" stop-opacity="0"/><stop offset="1" stop-color="#36c5c0" stop-opacity=".55"/></linearGradient></defs>
+<rect width="1200" height="400" rx="14" fill="#0a1015"/>
+<g fill="none" stroke="#24505a" stroke-width="1.5"><circle cx="140" cy="190" r="35"/><circle cx="140" cy="190" r="65"/><circle cx="140" cy="190" r="95"/></g>
+<g><path d="M140 190 L57.7 142.5 A95 95 0 0 1 140 95 Z" fill="url(#g)"/><path d="M140 190V95" stroke="#36c5c0" stroke-width="2"/>
+<animateTransform attributeName="transform" type="rotate" from="0 140 190" to="360 140 190" dur="4s" repeatCount="indefinite"/></g>
+<circle cx="100" cy="225" r="4" fill="#36c5c0"/><circle cx="165" cy="140" r="4" fill="#36c5c0"/>
+<circle cx="195" cy="205" r="5" fill="#ff5a60"><animate attributeName="r" values="5;11;5" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.4;1" dur="1.6s" repeatCount="indefinite"/></circle>
+<text x="140" y="325" class="h">Havadaki WiFi</text><text x="140" y="350" class="d">2.4 GHz paketleri</text>
+<path id="a" class="w" d="M240 170 L330 120"/><path id="b" class="w" d="M240 210 L330 260"/>
+<path id="c" class="w" d="M590 120 L690 170"/><path id="e" class="w" d="M590 260 L690 210"/>
+<path id="f" class="w" d="M910 170 L980 120"/><path id="k" class="w" d="M910 210 L980 260"/>
+<rect class="b" x="330" y="70" width="260" height="100" rx="10"/><text x="460" y="114" class="h">ESP32</text><text x="460" y="142" class="d">Tüm kanalları gezer</text>
+<rect class="b" x="330" y="210" width="260" height="100" rx="10"/><text x="460" y="254" class="h">ESP32-C3</text><text x="460" y="282" class="d">Senin kanalında bekler</text>
+<rect class="b" x="690" y="140" width="220" height="100" rx="10" style="stroke:#36c5c0"/><text x="800" y="184" class="h">Raspberry Pi</text><text x="800" y="212" class="d">Saldırıyı tespit eder</text>
+<rect class="b" x="980" y="70" width="190" height="100" rx="10"/><text x="1075" y="114" class="h">Web paneli</text><text x="1075" y="142" class="d">Canlı durum</text>
+<rect class="b" x="980" y="210" width="190" height="100" rx="10" style="stroke:#ff5a60"/><text x="1075" y="254" class="h">Arduino</text><text x="1075" y="282" class="d">LED ve buzzer</text>
+<g fill="#36c5c0">
+<circle r="5"><animateMotion dur="1.6s" repeatCount="indefinite" path="M240 170 L330 120"/></circle>
+<circle r="5"><animateMotion dur="1.6s" begin="-.5s" repeatCount="indefinite" path="M240 210 L330 260"/></circle>
+<circle r="5"><animateMotion dur="1.6s" begin="-.3s" repeatCount="indefinite" path="M590 120 L690 170"/></circle>
+<circle r="5"><animateMotion dur="1.6s" begin="-.8s" repeatCount="indefinite" path="M590 260 L690 210"/></circle>
+<circle r="5"><animateMotion dur="1.6s" begin="-.6s" repeatCount="indefinite" path="M910 170 L980 120"/></circle></g>
+<circle r="5" fill="#ff5a60"><animateMotion dur="1.6s" begin="-.9s" repeatCount="indefinite" path="M910 210 L980 260"/></circle>
+</svg>

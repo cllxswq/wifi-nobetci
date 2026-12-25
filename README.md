@@ -1,3 +1,5 @@
+![WiFi Nöbetçi: karanlık bir masada Raspberry Pi ve üç mikrodenetleyici kart](docs/kapak.jpg)
+
 # WiFi Nöbetçi
 
 Raspberry Pi, ESP32, ESP32-C3 ve Arduino ile çalışan mini siber güvenlik istasyonu.
@@ -5,7 +7,11 @@ Havadaki WiFi yönetim paketlerini dinler, saldırı belirtisi görünce web pan
 
 **Yalnızca dinler.** Paket göndermez, saldırı yapmaz, internet trafiğinin içeriğini okumaz.
 
-![Web paneli, simülasyon verisiyle](docs/panel.png)
+> **Durum: aktif geliştiriliyor.** Tespit motoru ve web paneli simülasyonda çalışıyor. Gerçek kartlarla deneme sırada.
+
+[Kartsız dene](#kartsız-dene) · [Kurulum](#kurulum) · [Sınırlar](#sınırlar)
+
+![Gece şehir üzerinde WiFi sinyalleri, biri kırmızı](docs/sehir.jpg)
 
 ## Neleri yakalar?
 
@@ -18,11 +24,7 @@ Havadaki WiFi yönetim paketlerini dinler, saldırı belirtisi görünce web pan
 
 ## Sistem
 
-```
-ESP32     (kanalları gezer)         --USB--+
-ESP32-C3  (senin kanalında bekler)  --USB--+--> Raspberry Pi --> Web paneli
-Arduino   (LED + buzzer)            <-USB--+
-```
+![Kartlar arasındaki bağlantı şeması](docs/sistem.svg)
 
 Kartlar USB ile bağlanır; Pi hangisinin ne olduğunu kendisi bulur. Tek ESP ile veya Arduino olmadan da çalışır.
 Tam boy bir Raspberry Pi (Linux çalıştıran) gerekir; Pico olmaz. Pi yerine bilgisayar da kullanılabilir.
@@ -35,6 +37,8 @@ python3 main.py --sim
 ```
 
 Windows'ta `py main.py --sim`. Sonra <http://localhost:8080> adresini aç. İlk sahte saldırı 10 saniye sonra başlar.
+
+![Web paneli, simülasyon verisiyle](docs/panel.png)
 
 ## Kurulum
 
@@ -79,3 +83,7 @@ Panelin şifresi yoktur, aynı ağdaki herkes görebilir. Yalnızca Pi'den açı
 ```
 cd pi && python3 -m unittest -v
 ```
+
+---
+
+Kapak ve şehir görselleri yapay zekâ ile üretildi. Panel görüntüsü programın kendisinden, simülasyon modunda alındı.
