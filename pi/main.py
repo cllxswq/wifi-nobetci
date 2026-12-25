@@ -1,8 +1,8 @@
-"""WiFi Nöbetçi - Raspberry Pi merkezi.
+"""WiFi Sentinel - Raspberry Pi hub.
 
-  python3 main.py --sim     kart olmadan dene
-  python3 main.py --learn   kendi ağının erişim noktalarını öğren
-  python3 main.py           nöbete başla
+  python3 main.py --sim     try it without boards
+  python3 main.py --learn   learn your own network's access points
+  python3 main.py           start watching
 """
 import argparse
 import json
@@ -46,7 +46,7 @@ class Store:
 def make_handler(engine, hub, store, sim):
     page = (BASE / "index.html").read_bytes()
 
-    class Handler(BaseHTTPRequestHandler):   # Yalnızca okuma: panelden ayar değişmez
+    class Handler(BaseHTTPRequestHandler):   # Read only: settings cannot be changed from the dashboard
         def do_GET(self):
             if self.path == "/":
                 self._reply(page, "text/html; charset=utf-8")
@@ -73,30 +73,30 @@ def make_handler(engine, hub, store, sim):
 
 def learn(config):
     if not config.get("my_ssid"):
-        sys.exit("Önce config.json içine my_ssid (kendi ağ adın) yaz.")
+        sys.exit("First set my_ssid (your network name) in config.json.")
     engine = Engine({**config, "trusted_bssids": []})
     SerialHub(engine.handle).start()
-    print(f"'{config['my_ssid']}' {LEARN_SECONDS} sn dinleniyor...")
+    print(f"Listening for '{config['my_ssid']}' for {LEARN_SECONDS} s...")
     time.sleep(LEARN_SECONDS)
     found = sorted((a for a in engine.snapshot()["aps"] if a["ssid"] == config["my_ssid"]),
                    key=lambda a: a["bssid"])
     if not found:
-        sys.exit("Ağ bulunamadı. Sensör takılı mı, ağ 2.4 GHz mi, ad doğru mu?")
+        sys.exit("Network not found. Is a sensor plugged in, is the network 2.4 GHz, is the name correct?")
     for a in found:
-        print(f"  {a['bssid']}  kanal {a['channel']}  {a['enc']}  {a['rssi']} dBm")
-    if input("Bunların hepsi senin modemin/tekrarlayıcın mı? (e/h) ").strip().lower() != "e":
-        sys.exit("Kaydedilmedi. config.json içindeki trusted_bssids listesini elle doldur.")
+        print(f"  {a['bssid']}  channel {a['channel']}  {a['enc']}  {a['rssi']} dBm")
+    if input("Are all of these your own router/repeaters? (y/n) ").strip().lower() != "y":
+        sys.exit("Not saved. Fill in the trusted_bssids list in config.json by hand.")
     config["trusted_bssids"] = sorted({a["bssid"] for a in found})
     CONFIG.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("Kaydedildi. Şimdi: python3 main.py")
+    print("Saved. Now run: python3 main.py")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="WiFi Nöbetçi")
-    parser.add_argument("--sim", action="store_true", help="kartsız simülasyon")
-    parser.add_argument("--learn", action="store_true", help="kendi erişim noktalarını öğren")
+    parser = argparse.ArgumentParser(description="WiFi Sentinel")
+    parser.add_argument("--sim", action="store_true", help="simulation without boards")
+    parser.add_argument("--learn", action="store_true", help="learn your own access points")
     args = parser.parse_args()
-    sys.stdout.reconfigure(errors="replace")   # Emojili ağ adı programı durdurmasın
+    sys.stdout.reconfigure(errors="replace")   # An emoji in a network name must not stop the program
 
     config = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
     if args.learn:
@@ -104,7 +104,7 @@ def main():
     if args.sim:
         config = {"my_ssid": SimHub.SSID, "trusted_bssids": [SimHub.HOME], "http_host": "127.0.0.1"}
     elif not config.get("my_ssid"):
-        print("[!] config.json yok veya my_ssid boş: sahte ağ tespiti kapalı.")
+        print("[!] config.json is missing or my_ssid is empty: fake network detection is off.")
 
     store = Store(":memory:" if args.sim else BASE / "events.db")
     engine = Engine(config, on_event=store.add)
@@ -115,14 +115,14 @@ def main():
     port = engine.cfg["http_port"]
     server = ThreadingHTTPServer((host, port), make_handler(engine, hub, store, args.sim))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    print(f"Panel: http://{'localhost' if args.sim else '<pi-adresi>'}:{port}")
+    print(f"Dashboard: http://{'localhost' if args.sim else '<pi-address>'}:{port}")
     try:
         while True:
             engine.tick()
             hub.control(engine.level(), engine.home_channel())
             time.sleep(1)
     except KeyboardInterrupt:
-        print("Nöbet bitti.")
+        print("Watch ended.")
 
 
 if __name__ == "__main__":

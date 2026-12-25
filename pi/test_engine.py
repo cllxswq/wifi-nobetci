@@ -5,7 +5,7 @@ from engine import ATTACK, SAFE, WARN, Engine
 HOME, OTHER, ALL = "aa:aa:aa:aa:aa:aa", "bb:bb:bb:bb:bb:bb", "ff:ff:ff:ff:ff:ff"
 
 
-def ap(bssid, ssid="Ev", enc="wpa2+", ch=6):
+def ap(bssid, ssid="Home", enc="wpa2+", ch=6):
     return {"t": "ap", "b": bssid, "s": ssid.encode().hex(), "c": ch, "r": -50, "e": enc}
 
 
@@ -17,14 +17,14 @@ class EngineTest(unittest.TestCase):
     def setUp(self):
         self.now = 1000.0
         self.events = []
-        self.e = self.make({"my_ssid": "Ev", "trusted_bssids": [HOME.upper()]})
+        self.e = self.make({"my_ssid": "Home", "trusted_bssids": [HOME.upper()]})
 
     def make(self, cfg):
         return Engine(cfg, self.events.append, lambda: self.now)
 
     def test_normal_traffic_is_safe(self):
         self.e.handle("s", ap(HOME))
-        self.e.handle("s", ap(OTHER, "Komsu"))
+        self.e.handle("s", ap(OTHER, "Neighbor"))
         self.e.handle("s", kick(HOME, 3))
         self.assertEqual((self.e.level(), self.events), (SAFE, []))
 
@@ -59,7 +59,7 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(self.e.level(), ATTACK)
 
     def test_open_copy_without_trusted_list(self):
-        e = self.make({"my_ssid": "Ev"})
+        e = self.make({"my_ssid": "Home"})
         e.handle("s", ap(HOME))
         self.assertEqual(e.level(), SAFE)
         e.handle("s", ap(OTHER, enc="open"))

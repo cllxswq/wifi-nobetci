@@ -1,4 +1,4 @@
-"""USB'ye takılı kartları bulur, okur ve komut yollar. Bir de sahte kart içerir."""
+"""Finds, reads and commands boards plugged in over USB. Also includes a simulated board."""
 import json
 import random
 import threading
@@ -6,7 +6,7 @@ import time
 
 
 class SerialHub:
-    """Takılan her USB seri kartı otomatik açar; kart kendini 'hello' ile tanıtır."""
+    """Opens every connected USB serial board; each board identifies itself with 'hello'."""
 
     def __init__(self, on_message):
         self.on_message = on_message
@@ -28,11 +28,11 @@ class SerialHub:
                 try:
                     port = serial.Serial(info.device, 115200, timeout=1, write_timeout=1)
                 except (serial.SerialException, OSError) as e:
-                    print(f"[!] {info.device} açılamadı: {e}")
+                    print(f"[!] {info.device} could not be opened: {e}")
                     continue
                 with self.lock:
                     self.devices[info.device] = {"serial": port, "hello": {}, "seen": 0}
-                print(f"[+] {info.device} bağlandı")
+                print(f"[+] {info.device} connected")
                 threading.Thread(target=self._read, args=(info.device, port), daemon=True).start()
             time.sleep(3)
 
@@ -45,8 +45,8 @@ class SerialHub:
                 buf = buf[-1024:]
                 for line in lines:
                     self._line(name, line)
-        except OSError:   # SerialException da bir OSError'dır
-            print(f"[-] {name} ayrıldı")
+        except OSError:   # SerialException is an OSError too
+            print(f"[-] {name} disconnected")
         finally:
             with self.lock:
                 self.devices.pop(name, None)
@@ -63,7 +63,7 @@ class SerialHub:
             else:
                 self.on_message(name, msg)
         except (ValueError, KeyError, TypeError):
-            pass   # Kart açılış yazıları veya yarım satır
+            pass   # Board boot messages or a partial line
 
     def _send(self, name, text):
         with self.lock:
@@ -80,10 +80,10 @@ class SerialHub:
                     for n, d in self.devices.items() if d["hello"]]
 
     def control(self, level, home_channel):
-        """Alarmı güncelle; iki sensör varsa birini kendi ağımızın kanalına sabitle."""
+        """Update the alarm; with two sensors, pin one to our own network's channel."""
         devs = [d for d in self.list() if d["online"]]
         sensors = [d for d in devs if d.get("dev") == "sensor"]
-        # C3 varsa sabit nöbetçi o olsun, diğeri gezsin
+        # Prefer the C3 as the fixed guard, let the other one hop
         guard = sorted(sensors, key=lambda d: "C3" not in str(d.get("chip")))[:1]
         for d in devs:
             if d.get("dev") == "alarm":
@@ -94,13 +94,13 @@ class SerialHub:
 
 
 class SimHub:
-    """Kart olmadan deneme: sahte ağlar ve sırayla sahte saldırılar üretir."""
-    SSID = "EvAgim"
+    """For trying without boards: generates fake networks and a cycle of fake attacks."""
+    SSID = "HomeWiFi"
     HOME = "a4:2b:b0:11:22:33"
-    OTHERS = [("Kafe_Misafir", "10:20:30:40:50:01", 1, "open"),
-              ("Komsu-2G", "10:20:30:40:50:02", 6, "wpa2+"),
-              ("TurkNet_4F2A", "10:20:30:40:50:03", 11, "wpa2+"),
-              ("Yazici-Direct", "10:20:30:40:50:04", 6, "wpa2+")]
+    OTHERS = [("Cafe_Guest", "10:20:30:40:50:01", 1, "open"),
+              ("Neighbor-2G", "10:20:30:40:50:02", 6, "wpa2+"),
+              ("FiberNet_4F2A", "10:20:30:40:50:03", 11, "wpa2+"),
+              ("Printer-Direct", "10:20:30:40:50:04", 6, "wpa2+")]
 
     def __init__(self, on_message):
         self.on_message = on_message
@@ -128,7 +128,7 @@ class SimHub:
             elif 110 <= phase < 115:
                 for _ in range(10):
                     mac = "02:" + ":".join(f"{random.randrange(256):02x}" for _ in range(5))
-                    self._ap(f"Bedava WiFi {random.randrange(1000)}", mac, 1, "open", -45)
+                    self._ap(f"Free WiFi {random.randrange(1000)}", mac, 1, "open", -45)
             step += 1
             time.sleep(1)
 

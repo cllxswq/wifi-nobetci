@@ -1,83 +1,83 @@
-![WiFi Nöbetçi: karanlık bir masada Raspberry Pi ve üç mikrodenetleyici kart](docs/kapak.jpg)
+![WiFi Sentinel: a Raspberry Pi and three microcontroller boards on a dark desk](docs/cover.jpg)
 
-# WiFi Nöbetçi
+# WiFi Sentinel
 
-Raspberry Pi, ESP32, ESP32-C3 ve Arduino ile çalışan mini siber güvenlik istasyonu.
-Havadaki WiFi yönetim paketlerini dinler, saldırı belirtisi görünce web panelinde ve LED/buzzer ile uyarır.
+A mini cybersecurity station built with a Raspberry Pi, ESP32, ESP32-C3 and Arduino.
+It listens to WiFi management packets in the air and warns you on a web dashboard and with LEDs and a buzzer when it sees signs of an attack.
 
-**Yalnızca dinler.** Paket göndermez, saldırı yapmaz, internet trafiğinin içeriğini okumaz.
+**Listen only.** It sends no packets, performs no attacks and never reads the contents of internet traffic.
 
-> **Durum: aktif geliştiriliyor.** Tespit motoru ve web paneli simülasyonda çalışıyor. Gerçek kartlarla deneme sırada.
+> **Status: in active development.** The detection engine and web dashboard work in simulation. Testing with real boards is next.
 
-[Kartsız dene](#kartsız-dene) · [Kurulum](#kurulum) · [Sınırlar](#sınırlar)
+[Try it without boards](#try-it-without-boards) · [Setup](#setup) · [Limitations](#limitations)
 
-![Gece şehir üzerinde WiFi sinyalleri, biri kırmızı](docs/sehir.jpg)
+![WiFi signals over a city at night, one of them red](docs/city.jpg)
 
-## Neleri yakalar?
+## What does it catch?
 
-| Olay | Nasıl anlar? | Seviye |
+| Event | How does it know? | Level |
 |---|---|---|
-| Deauth saldırısı | 10 saniyede 10+ "bağlantıyı kes" paketi | Senin ağınsa kırmızı, değilse sarı |
-| Sahte ağ (evil twin) | Ağ adını, tanınmayan bir cihaz yayınlıyor | Kırmızı |
-| Şifresiz kopya ağ | Ağının hem şifreli hem şifresiz hâli yayında | Kırmızı |
-| Sahte ağ yağmuru | 10 saniyede 30+ yeni ağ | Sarı |
+| Deauth attack | 10+ "disconnect" packets in 10 seconds | Red if it's your network, yellow otherwise |
+| Fake network (evil twin) | An unknown device is broadcasting your network name | Red |
+| Open copy of your network | Both encrypted and open versions of your network are on air | Red |
+| Fake network flood | 30+ new networks in 10 seconds | Yellow |
 
-## Sistem
+## System
 
-![Kartlar arasındaki bağlantı şeması](docs/sistem.svg)
+![Diagram of how the boards are connected](docs/system.svg)
 
-Kartlar USB ile bağlanır; Pi hangisinin ne olduğunu kendisi bulur. Tek ESP ile veya Arduino olmadan da çalışır.
-Tam boy bir Raspberry Pi (Linux çalıştıran) gerekir; Pico olmaz. Pi yerine bilgisayar da kullanılabilir.
+The boards connect over USB, and the Pi works out which one is which. It also runs with a single ESP or without the Arduino.
+You need a full-size Raspberry Pi (one that runs Linux); a Pico won't work. A computer can also be used instead of the Pi.
 
-## Kartsız dene
+## Try it without boards
 
 ```
 cd pi
 python3 main.py --sim
 ```
 
-Windows'ta `py main.py --sim`. Sonra <http://localhost:8080> adresini aç. İlk sahte saldırı 10 saniye sonra başlar.
+On Windows: `py main.py --sim`. Then open <http://localhost:8080>. The first fake attack starts after 10 seconds.
 
-![Web paneli, simülasyon verisiyle](docs/panel.png)
+![Web dashboard with simulated data](docs/panel.png)
 
-## Kurulum
+## Setup
 
-### 1. ESP32 ve ESP32-C3
-1. Arduino IDE > Tercihler > ek kart adresi: `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
-2. Kart yöneticisinden **esp32** (Espressif) paketini kur.
-3. `firmware/sensor/sensor.ino` dosyasını iki karta da yükle.
-4. ESP32-C3'te USB doğrudan çipe bağlıysa (çoğu mini kart) yüklemeden önce **USB CDC On Boot: Enabled** seç.
+### 1. ESP32 and ESP32-C3
+1. Arduino IDE > Preferences > additional boards manager URL: `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+2. Install the **esp32** (Espressif) package from the boards manager.
+3. Upload `firmware/sensor/sensor.ino` to both boards.
+4. If USB is wired directly to the chip on your ESP32-C3 (most mini boards), select **USB CDC On Boot: Enabled** before uploading.
 
 ### 2. Arduino
-`firmware/alarm/alarm.ino` dosyasını yükle. Parçalar isteğe bağlıdır; hiçbiri yoksa kartın kendi LED'i alarm verir.
+Upload `firmware/alarm/alarm.ino`. The parts are optional; with none of them, the board's own LED signals the alarm.
 
-| Pin | Parça |
+| Pin | Part |
 |---|---|
-| 4 | Yeşil LED + 220 Ω direnç > GND |
-| 5 | Sarı LED + 220 Ω direnç > GND |
-| 6 | Kırmızı LED + 220 Ω direnç > GND |
-| 8 | Pasif buzzer > GND |
-| 7 | Buton > GND (alarmı susturur) |
+| 4 | Green LED + 220 Ω resistor > GND |
+| 5 | Yellow LED + 220 Ω resistor > GND |
+| 6 | Red LED + 220 Ω resistor > GND |
+| 8 | Passive buzzer > GND |
+| 7 | Button > GND (mutes the alarm) |
 
 ### 3. Raspberry Pi
 ```
 cd pi
 sudo apt install python3-serial
 cp config.example.json config.json
-nano config.json            # my_ssid: kendi ağının adı
-python3 main.py --learn     # kendi modemini tanıt
+nano config.json            # my_ssid: your own network name
+python3 main.py --learn     # teach it your own router
 python3 main.py
 ```
-Panel: `http://<pi-adresi>:8080`. "Permission denied" görürsen: `sudo usermod -aG dialout $USER`, sonra oturumu kapatıp aç.
+Dashboard: `http://<pi-address>:8080`. If you see "Permission denied": `sudo usermod -aG dialout $USER`, then log out and back in.
 
-Panelin şifresi yoktur, aynı ağdaki herkes görebilir. Yalnızca Pi'den açılsın istersen config'e `"http_host": "127.0.0.1"` ekle.
+The dashboard has no password, so anyone on the same network can see it. To open it only from the Pi, add `"http_host": "127.0.0.1"` to the config.
 
-## Sınırlar
-- ESP32 ve C3 yalnızca **2.4 GHz** dinler; 5 GHz saldırılarını görmez.
-- Gezen sensör her an tek kanaldadır, kısa saldırıları kaçırabilir. C3 bu yüzden senin kanalında sabit bekler.
-- Hem adını hem BSSID'ini hem şifreleme türünü kopyalayan sahte ağı ayırt edemez.
-- `--learn` sırasında yayında olan sahte ağ güvenilir sanılabilir; listeyi modemin etiketiyle karşılaştır.
-- Eşikler başlangıç değeridir; kalabalık yerlerde `config.json` ile ayarlamak gerekebilir.
+## Limitations
+- The ESP32 and C3 only listen on **2.4 GHz**; they can't see 5 GHz attacks.
+- The hopping sensor is on one channel at a time and can miss short attacks. That's why the C3 stays fixed on your channel.
+- It can't tell apart a fake network that copies the name, the BSSID and the encryption type.
+- A fake network that is on air during `--learn` may be taken as trusted; compare the list with the label on your router.
+- The thresholds are starting values; in crowded places you may need to tune them in `config.json`.
 
 ## Test
 ```
@@ -86,4 +86,4 @@ cd pi && python3 -m unittest -v
 
 ---
 
-Kapak ve şehir görselleri yapay zekâ ile üretildi. Panel görüntüsü programın kendisinden, simülasyon modunda alındı.
+The cover and city images were generated with AI. The dashboard screenshot was taken from the program itself in simulation mode.

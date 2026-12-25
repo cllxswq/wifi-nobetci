@@ -1,12 +1,12 @@
 /*
- * WiFi Nobetci - sensor (ESP32 ve ESP32-C3 icin ayni kod)
+ * WiFi Sentinel - sensor (same code for ESP32 and ESP32-C3)
  *
- * SADECE DINLER, hicbir paket gondermez. Yonetim cercevelerini (beacon,
- * deauth, disassoc) yakalar ve USB seri porttan satir satir JSON yollar.
+ * LISTEN ONLY, never transmits. Captures management frames (beacon,
+ * deauth, disassoc) and sends them over USB serial as JSON lines.
  *
- * Raspberry Pi'den gelen komutlar:
- *   HOP    -> 1-13 arasi kanallari gez
- *   CH <n> -> n. kanalda sabit kal
+ * Commands from the Raspberry Pi:
+ *   HOP    -> hop through channels 1-13
+ *   CH <n> -> stay on channel n
  */
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -14,7 +14,7 @@
 const uint8_t MAX_CHANNEL = 13;
 const uint32_t HOP_MS = 250;
 const uint32_t HELLO_MS = 3000;
-const uint32_t AP_REPEAT_MS = 5000;  // Ayni agi en fazla 5 sn'de bir bildir
+const uint32_t AP_REPEAT_MS = 5000;  // Report the same network at most every 5 s
 
 struct ApInfo {
   uint8_t bssid[6];
@@ -22,7 +22,7 @@ struct ApInfo {
   uint8_t ssidLen;
   uint8_t channel;
   int8_t rssi;
-  uint8_t enc;  // 0 acik, 1 WEP, 2 WPA, 3 WPA2/WPA3
+  uint8_t enc;  // 0 open, 1 WEP, 2 WPA, 3 WPA2/WPA3
 };
 
 struct KickInfo {
@@ -45,7 +45,7 @@ struct ApSeen {
 const char *ENC_NAMES[] = {"open", "wep", "wpa", "wpa2+"};
 
 QueueHandle_t apQueue;
-QueueHandle_t kickQueue;  // Ayri kuyruk: beacon yogunlugu saldiriyi gizlemesin
+QueueHandle_t kickQueue;  // Separate queue: heavy beacon traffic must not hide an attack
 volatile uint32_t dropped = 0;
 
 ApSeen seen[128];
@@ -59,12 +59,12 @@ uint32_t lastHop = 0, lastHello = 0, lastFlush = 0;
 char cmd[16];
 uint8_t cmdLen = 0;
 
-// WiFi gorevinde calisir: kisa tut, burada Serial kullanma.
+// Runs in the WiFi task: keep it short, do not use Serial here.
 void onPacket(void *buf, wifi_promiscuous_pkt_type_t type) {
   if (type != WIFI_PKT_MGMT) return;
   const wifi_promiscuous_pkt_t *pkt = (const wifi_promiscuous_pkt_t *)buf;
   const uint8_t *p = pkt->payload;
-  int len = (int)pkt->rx_ctrl.sig_len - 4;  // Sondaki 4 bayt FCS
+  int len = (int)pkt->rx_ctrl.sig_len - 4;  // The last 4 bytes are the FCS
   if (len < 24) return;
 
   if (p[0] == 0xC0 || p[0] == 0xA0) {
@@ -86,7 +86,7 @@ void onPacket(void *buf, wifi_promiscuous_pkt_type_t type) {
   a.rssi = pkt->rx_ctrl.rssi;
   a.enc = (p[34] & 0x10) ? 1 : 0;
 
-  // Etiketli alanlar: [id][uzunluk][veri]. Uzunluklar guvenilmez, sinirla.
+  // Tagged fields: [id][length][data]. Lengths are untrusted, bound them.
   int i = 36;
   while (i + 2 <= len) {
     uint8_t id = p[i], n = p[i + 1];
@@ -96,7 +96,7 @@ void onPacket(void *buf, wifi_promiscuous_pkt_type_t type) {
       memcpy(a.ssid, d, n);
       a.ssidLen = n;
     } else if (id == 3 && n == 1) {
-      a.channel = d[0];  // Komsu kanaldan sizsa bile gercek kanal
+      a.channel = d[0];  // The real channel, even if it leaked in from a neighbouring one
     } else if (id == 48) {
       a.enc = 3;
     } else if (id == 221 && n >= 4 && a.enc < 2 &&
@@ -140,7 +140,7 @@ void macStr(const uint8_t *m, char *out) {
 void sendAp(const ApInfo &a) {
   char mac[18], hex[65] = "";
   macStr(a.bssid, mac);
-  // SSID'yi hex yolla: ag adinda tirnak/satir sonu olsa da JSON bozulmaz
+  // Send the SSID as hex: quotes or newlines in a name cannot break the JSON
   for (uint8_t i = 0; i < a.ssidLen; i++) sprintf(hex + i * 2, "%02x", a.ssid[i]);
   Serial.printf("{\"t\":\"ap\",\"b\":\"%s\",\"s\":\"%s\",\"c\":%u,\"r\":%d,\"e\":\"%s\"}\n",
                 mac, hex, a.channel, a.rssi, ENC_NAMES[a.enc]);

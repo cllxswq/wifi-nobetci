@@ -1,4 +1,4 @@
-"""Tespit motoru: sensör mesajlarını alır, uyarı üretir. Donanımdan bağımsızdır."""
+"""Detection engine: takes sensor messages and raises alerts. Hardware independent."""
 import threading
 import time
 from collections import OrderedDict, deque
@@ -9,11 +9,11 @@ OPEN = "open"
 DEFAULTS = {
     "my_ssid": "",
     "trusted_bssids": [],
-    "deauth_threshold": 10,   # pencere içinde bu kadar deauth = saldırı
+    "deauth_threshold": 10,   # this many deauths within the window = attack
     "window_s": 10,
-    "flood_threshold": 30,    # pencere içinde bu kadar YENİ ağ = beacon flood
-    "warmup_s": 60,           # açılışta herkes "yeni", bu süre flood arama
-    "alarm_hold_s": 30,       # son belirtiden sonra alarm ne kadar sürsün
+    "flood_threshold": 30,    # this many NEW networks within the window = beacon flood
+    "warmup_s": 60,           # everything is "new" at startup, skip flood checks for this long
+    "alarm_hold_s": 30,       # how long the alarm lasts after the last sign
     "ap_timeout_s": 120,
     "http_host": "0.0.0.0",
     "http_port": 8080,
@@ -28,14 +28,14 @@ class Engine:
         self.clock = clock
         self.started = clock()
         self.lock = threading.RLock()
-        self.aps = {}                 # (bssid, ssid, enc) -> bilgi
-        self.known = OrderedDict()    # flood tespiti için görülmüş BSSID'ler
+        self.aps = {}                 # (bssid, ssid, enc) -> info
+        self.known = OrderedDict()    # BSSIDs already seen, for flood detection
         self.new_aps = deque()
-        self.kicks = {}               # (sensör, bssid) -> deque[(zaman, adet)]
-        self.active = {}              # uyarı anahtarı -> olay
+        self.kicks = {}               # (sensor, bssid) -> deque[(time, count)]
+        self.active = {}              # alert key -> event
         self.total_kicks = 0
 
-    # --- giriş ---
+    # --- input ---
     def handle(self, sensor, msg):
         with self.lock:
             if msg.get("t") == "ap":
@@ -47,7 +47,7 @@ class Engine:
         now = self.clock()
         bssid = str(m["b"]).lower()
         ssid = bytes.fromhex(m["s"]).decode("utf-8", "replace").strip("\0")
-        # Ağ adını saldırgan seçebilir: terminal kontrol karakterlerini ayıkla
+        # An attacker can choose the network name: strip terminal control characters
         ssid = "".join(c if c.isprintable() else "?" for c in ssid)
         enc = str(m["e"])
         self.aps[(bssid, ssid, enc)] = {
@@ -61,14 +61,14 @@ class Engine:
     def _check_twin(self, bssid, enc, now):
         if self.trusted:
             if bssid not in self.trusted:
-                self._alert(f"twin:{bssid}", ATTACK, "Sahte ağ (evil twin)",
-                            f"Senin ağ adını tanınmayan bir cihaz yayınlıyor: {bssid} ({enc})")
+                self._alert(f"twin:{bssid}", ATTACK, "Fake network (evil twin)",
+                            f"An unknown device is broadcasting your network name: {bssid} ({enc})")
                 return
         same = [a for a in self.aps.values() if a["ssid"] == self.cfg["my_ssid"]
                 and now - a["seen"] <= self.cfg["ap_timeout_s"]]
         if any(a["enc"] == OPEN for a in same) and any(a["enc"] != OPEN for a in same):
-            self._alert("twin-open", ATTACK, "Şifresiz kopya ağ",
-                        "Ağının hem şifreli hem şifresiz sürümü yayında")
+            self._alert("twin-open", ATTACK, "Open copy of your network",
+                        "Both an encrypted and an open version of your network are on air")
 
     def _check_flood(self, bssid, now):
         if bssid in self.known:
@@ -83,14 +83,14 @@ class Engine:
         while self.new_aps and now - self.new_aps[0] > self.cfg["window_s"]:
             self.new_aps.popleft()
         if len(self.new_aps) >= self.cfg["flood_threshold"]:
-            self._alert("flood", WARN, "Sahte ağ yağmuru (beacon flood)",
-                        f"{self.cfg['window_s']} saniyede {len(self.new_aps)} yeni ağ belirdi")
+            self._alert("flood", WARN, "Fake network flood (beacon flood)",
+                        f"{len(self.new_aps)} new networks appeared in {self.cfg['window_s']} seconds")
 
     def _kick(self, sensor, m):
         now = self.clock()
         bssid, n = str(m["b"]).lower(), int(m["n"])
         self.total_kicks += n
-        # Sensör başına say: aynı paketi iki sensör duyunca iki kez sayılmasın
+        # Count per sensor: don't count a packet twice when two sensors hear it
         q = self.kicks.setdefault((sensor, bssid), deque())
         q.append((now, n))
         while q and now - q[0][0] > self.cfg["window_s"]:
@@ -100,18 +100,18 @@ class Engine:
             return
         name = next((a["ssid"] for a in self.aps.values() if a["bssid"] == bssid), "")
         mine = bssid in self.trusted or bool(name and name == self.cfg["my_ssid"])
-        target = "herkes" if m["d"] == "ff:ff:ff:ff:ff:ff" else m["d"]
+        target = "everyone" if m["d"] == "ff:ff:ff:ff:ff:ff" else m["d"]
         self._alert(f"deauth:{bssid}", ATTACK if mine else WARN,
-                    "Deauth saldırısı" + (" (SENİN AĞIN)" if mine else ""),
-                    f"Ağ: {name or bssid}, hedef: {target}, "
-                    f"{self.cfg['window_s']} saniyede {count} paket")
+                    "Deauth attack" + (" (YOUR NETWORK)" if mine else ""),
+                    f"Network: {name or bssid}, target: {target}, "
+                    f"{count} packets in {self.cfg['window_s']} seconds")
 
-    # --- uyarılar ---
+    # --- alerts ---
     def _alert(self, key, level, title, detail):
         now = self.clock()
         old = self.active.get(key)
         if old and now - old["last"] <= self.cfg["alarm_hold_s"]:
-            old["last"] = now       # Süren saldırı: yeni kayıt açma
+            old["last"] = now       # Ongoing attack: don't create a new entry
             old["detail"] = detail
             return
         event = {"time": now, "last": now, "level": level, "title": title, "detail": detail}
@@ -119,7 +119,7 @@ class Engine:
         self.on_event(dict(event))
 
     def tick(self):
-        """Eskiyen kayıtları temizler."""
+        """Clears out old entries."""
         with self.lock:
             now = self.clock()
             self.active = {k: e for k, e in self.active.items()
@@ -136,7 +136,7 @@ class Engine:
                         if now - e["last"] <= self.cfg["alarm_hold_s"]), default=SAFE)
 
     def home_channel(self):
-        """Kendi ağımızın kanalı; güvenilir liste varsa yalnız ona bakar."""
+        """Our own network's channel; uses only the trusted list when there is one."""
         with self.lock:
             own = [a for a in self.aps.values()
                    if a["bssid"] in self.trusted

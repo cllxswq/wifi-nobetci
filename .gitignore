@@ -1,4 +1,4 @@
-# Kisisel ag bilgileri paylasilmasin
+# Keep personal network details out of the repo
 pi/config.json
 pi/events.db
 __pycache__/

@@ -1,15 +1,15 @@
 /*
- * WiFi Nobetci - alarm unitesi (Arduino Uno/Nano/Mega)
+ * WiFi Sentinel - alarm unit (Arduino Uno/Nano/Mega)
  *
- * Pi'den gelen komut: L0 guvenli, L1 supheli, L2 saldiri
- * Pi'den 10 sn haber gelmezse sari LED yavasca yanip soner.
- * Hicbir parca yoksa bile kart ustundeki LED (13) alarmda yanip soner.
+ * Commands from the Pi: L0 safe, L1 suspicious, L2 attack
+ * If the Pi is silent for 10 s, the yellow LED blinks slowly.
+ * Even with no parts attached, the on-board LED (13) blinks during an alarm.
  */
 const uint8_t PIN_GREEN = 4;
 const uint8_t PIN_YELLOW = 5;
 const uint8_t PIN_RED = 6;
 const uint8_t PIN_BUZZER = 8;
-const uint8_t PIN_BUTTON = 7;  // Diger ucu GND: basinca bu alarmi sustur
+const uint8_t PIN_BUTTON = 7;  // Other end to GND: press to mute this alarm
 
 uint8_t level = 0;
 bool muted = false;
@@ -34,7 +34,7 @@ void loop() {
     char c = Serial.read();
     if (prev == 'L' && c >= '0' && c <= '2') {
       level = c - '0';
-      if (level < 2) muted = false;  // Yeni saldirida tekrar otsun
+      if (level < 2) muted = false;  // Sound again on the next attack
       lastCmd = now;
       everHeard = true;
     }
