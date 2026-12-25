@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFi Nöbetçi</title>
+<style>
+  :root { color-scheme: dark; --bg:#11161c; --card:#1a222b; --line:#2c3743; --text:#e8edf2; --dim:#9aa8b6;
+          --c0:#4cc38a; --c1:#f0b429; --c2:#ff6369; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif }
+  main { max-width:1000px; margin:auto; padding:20px 16px }
+  h1 { font-size:20px; margin:0 } h2 { font-size:16px; margin:28px 0 8px }
+  .note { color:var(--dim) }
+  #status { margin:16px 0; padding:18px 20px; border-radius:10px; background:var(--card); border:2px solid var(--c) }
+  #status b { font-size:24px; color:var(--c) }
+  #devices { display:flex; flex-wrap:wrap; gap:8px }
+  #devices span { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 12px }
+  .scroll { overflow-x:auto }
+  table { width:100%; border-collapse:collapse }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line) }
+  th { color:var(--dim); font-weight:500 } td.nw { white-space:nowrap }
+  .l1 { color:var(--c1) } .l2 { color:var(--c2) } .ok { color:var(--c0) }
+</style>
+</head>
+<body>
+<main>
+  <h1>WiFi Nöbetçi</h1>
+  <div class="note" id="mode"></div>
+  <div id="status" role="status"><b id="title">Bağlanıyor…</b><div id="detail"></div></div>
+  <div id="devices"></div>
+  <h2>Olaylar</h2>
+  <div class="scroll"><table><thead><tr><th>Zaman</th><th>Olay</th><th>Ayrıntı</th></tr></thead><tbody id="events"></tbody></table></div>
+  <h2>Çevredeki ağlar <span class="note" id="count"></span></h2>
+  <div class="scroll"><table><thead><tr><th>Ad</th><th>BSSID</th><th>Kanal</th><th>Sinyal</th><th>Güvenlik</th></tr></thead><tbody id="aps"></tbody></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// Ağ adlarını saldırgan seçebilir: innerHTML değil, her zaman textContent kullan.
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function rows(id, list, empty, cols) {
+  const out = list.map(item => { const tr = document.createElement("tr"); tr.append(...cols(item)); return tr; });
+  if (!out.length) { const tr = document.createElement("tr"), td = el("td", empty, "note"); td.colSpan = 5; tr.append(td); out.push(tr); }
+  $(id).replaceChildren(...out);
+}
+function show(level, title, detail) {
+  $("status").style.setProperty("--c", `var(--c${level})`);
+  $("title").textContent = title;
+  $("detail").textContent = detail;
+}
+async function refresh() {
+  try {
+    const s = await (await fetch("/api/state")).json();
+    $("mode").textContent = (s.sim ? "SİMÜLASYON: veriler sahte. " : "") +
+      (s.my_ssid ? `Korunan ağ: ${s.my_ssid}` : "Korunan ağ ayarlanmadı (config.json)") +
+      (s.my_ssid && !s.trusted_set ? ". Tam koruma için --learn çalıştır." : "");
+    const sensor = s.devices.some(d => d.dev === "sensor" && d.online);
+    if (!sensor) show(1, "Sensör bağlı değil", "Şu an hiçbir şey dinlenmiyor.");
+    else show(s.level, ["Tehdit görülmedi", "Şüpheli hareket", "SALDIRI VAR"][s.level],
+      s.active.map(a => a.title).join(", ") || `Toplam ${s.total_kicks} deauth/disassoc paketi görüldü`);
+    $("devices").replaceChildren(...s.devices.map(d => el("span",
+      (d.dev === "alarm" ? "Alarm (Arduino)" : `${d.chip}: ${d.hop ? "kanalları geziyor" : "kanal " + d.c + " nöbetinde"}`) +
+      (d.online ? "" : " (yanıt yok)"), d.online ? "" : "l1")));
+    rows("events", s.events, "Henüz olay yok", e => [
+      el("td", new Date(e.time * 1000).toLocaleString("tr-TR"), "nw"), el("td", e.title, "l" + e.level), el("td", e.detail)]);
+    $("count").textContent = `(${s.aps.length})`;
+    rows("aps", s.aps, "Henüz ağ görülmedi", a => [
+      el("td", (a.ssid || "(gizli ağ)") + (a.mine ? " (senin)" : ""), a.mine ? "ok" : ""), el("td", a.bssid, "nw"),
+      el("td", a.channel), el("td", a.rssi + " dBm", "nw"), el("td", a.enc === "open" ? "Şifresiz" : a.enc.toUpperCase(), a.enc === "open" ? "l1" : "")]);
+  } catch (e) {
+    show(1, "Pi ile bağlantı koptu", "Yeniden deneniyor…");
+  }
+  setTimeout(refresh, 2000);
+}
+refresh();
+</script>
+</body>
+</html>

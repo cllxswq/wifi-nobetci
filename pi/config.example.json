@@ -1,0 +1,6 @@
+{
+  "my_ssid": "EV_AGININ_ADI",
+  "trusted_bssids": [],
+  "deauth_threshold": 10,
+  "http_port": 8080
+}

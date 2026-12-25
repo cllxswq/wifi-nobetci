@@ -1,0 +1,5 @@
+# Kisisel ag bilgileri paylasilmasin
+pi/config.json
+pi/events.db
+__pycache__/
+.venv/
